@@ -11,21 +11,10 @@ public class AppDbContext : DbContext
     public DbSet<Consulta> Consultas { get; set; }
     public DbSet<Profesional> Profesionales { get; set; }
     public DbSet<Sede> Sedes { get; set; }
+    public DbSet<Usuario> Usuarios { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<Consulta>()
-            .Property(c => c.Estado)
-            .HasConversion<string>();
-
-        modelBuilder.Entity<Consulta>()
-            .Property(c => c.Modalidad)
-            .HasConversion<string>();
-
-        modelBuilder.Entity<Consulta>()
-            .HasOne(c => c.Afiliado)
-            .WithMany()
-            .HasForeignKey(c => c.AfiliadoId)
-            .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
     }
 }

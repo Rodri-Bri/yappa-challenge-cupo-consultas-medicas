@@ -1,44 +1,59 @@
-using Microsoft.EntityFrameworkCore;
+using ConsultasPlan.Configuration;
 using ConsultasPlan.Data;
+using ConsultasPlan.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite("Data Source=consultas.db"));
+HostsPermitidos.Validar(builder.Configuration, builder.Environment);
 
-builder.Services.AddControllers().AddJsonOptions(options =>
+var limites = builder.Configuration.ObtenerOpcionesValidadas<LimitesApiOptions>(LimitesApiOptions.Seccion);
+builder.WebHost.ConfigureKestrel(kestrel =>
 {
-    options.JsonSerializerOptions.ReferenceHandler =
-        System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
-    options.JsonSerializerOptions.Converters.Add(
-        new System.Text.Json.Serialization.JsonStringEnumConverter());
+    kestrel.AddServerHeader = false;
+    kestrel.Limits.MaxRequestBodySize = limites.TamanioMaximoCuerpoBytes;
 });
 
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-
-builder.Services.AddCors(options =>
-{
-    options.AddDefaultPolicy(policy =>
-    {
-        policy.AllowAnyOrigin()
-              .AllowAnyHeader()
-              .AllowAnyMethod();
-    });
-});
+builder.Services
+    .AgregarOpciones(builder.Configuration)
+    .AgregarPersistencia(builder.Configuration)
+    .AgregarServiciosDeNegocio()
+    .AgregarSeguridad(builder.Configuration, builder.Environment)
+    .AgregarCors(builder.Configuration)
+    .AgregarLimiteDeSolicitudes(builder.Configuration)
+    .AgregarSoporteDeProxy(builder.Configuration)
+    .AgregarApi()
+    .AgregarDocumentacionApi();
 
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.EnsureCreated();
-    DbSeeder.Seed(db);
+    await scope.ServiceProvider.GetRequiredService<InicializadorBaseDeDatos>().InicializarAsync(app.Lifetime.ApplicationStopping);
 }
 
-app.UseSwagger();
-app.UseSwaggerUI();
+app.UseForwardedHeaders();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
-app.UseCors();
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+else
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+app.UseMiddleware<CabecerasDeSeguridadMiddleware>();
+app.UseCors(CorsOptions.NombrePolitica);
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
+app.MapHealthChecks(RutasApi.Salud).AllowAnonymous().DisableRateLimiting();
+
 app.Run();
+
+public partial class Program;

@@ -2,10 +2,12 @@
   <div>
     <nav class="navbar">
       <span class="brand">Consultas de Afiliados</span>
-      <div class="links">
-        <router-link to="/consultas">Consultas</router-link>
-        <router-link to="/consultas/nuevo">Nueva consulta</router-link>
-        <router-link to="/afiliados">Afiliados</router-link>
+      <div v-if="estaAutenticado" class="links">
+        <router-link :to="{ name: RUTAS.CONSULTAS }">Consultas</router-link>
+        <router-link :to="{ name: RUTAS.CONSULTA_NUEVA }">Nueva consulta</router-link>
+        <router-link :to="{ name: RUTAS.AFILIADOS }">Afiliados</router-link>
+        <span class="usuario">{{ sesion.actual.nombreUsuario }} ({{ sesion.actual.rol }})</span>
+        <button class="salir" @click="salir">Salir</button>
       </div>
     </nav>
     <main class="main-content">
@@ -14,9 +16,16 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'App'
+<script setup>
+import { useRouter } from 'vue-router'
+import { RUTAS } from './constants/rutas'
+import { cerrarSesion, estaAutenticado, sesion } from './stores/sesion'
+
+const router = useRouter()
+
+const salir = async () => {
+  cerrarSesion()
+  await router.replace({ name: RUTAS.LOGIN })
 }
 </script>
 
@@ -34,6 +43,10 @@ export default {
   font-weight: 600;
   font-size: 18px;
 }
+.links {
+  display: flex;
+  align-items: center;
+}
 .links a {
   color: #fff;
   text-decoration: none;
@@ -47,11 +60,28 @@ export default {
   border-bottom: 2px solid #fff;
   padding-bottom: 2px;
 }
+.usuario {
+  margin-left: 32px;
+  font-size: 13px;
+  opacity: 0.9;
+}
+.salir {
+  margin-left: 12px;
+  background: transparent;
+  border: 1px solid #fff;
+}
 .main-content {
   padding: 32px 24px;
-  max-width: 1100px;
+  max-width: 1200px;
   margin: 0 auto;
 }
+.encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.encabezado h2 { margin-bottom: 0; }
 table {
   width: 100%;
   border-collapse: collapse;
@@ -64,6 +94,7 @@ th, td {
   padding: 12px 16px;
   text-align: left;
   font-size: 14px;
+  vertical-align: top;
 }
 th {
   background: #f0f4f8;
@@ -73,7 +104,7 @@ th {
 tr:not(:last-child) td {
   border-bottom: 1px solid #eee;
 }
-button {
+button, .boton {
   padding: 6px 14px;
   border: none;
   border-radius: 4px;
@@ -81,8 +112,11 @@ button {
   font-size: 13px;
   background: #1a73e8;
   color: #fff;
+  text-decoration: none;
+  display: inline-block;
 }
-button:hover { background: #1558b0; }
+button:hover, .boton:hover { background: #1558b0; }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
 .btn-danger { background: #d32f2f; }
 .btn-danger:hover { background: #b71c1c; }
 .form-group {
@@ -103,6 +137,24 @@ button:hover { background: #1558b0; }
   border-radius: 4px;
   font-size: 14px;
 }
+.form-group.con-error input,
+.form-group.con-error select {
+  border-color: #d32f2f;
+}
+.error-campo {
+  color: #d32f2f;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.alerta {
+  padding: 10px 14px;
+  border-radius: 4px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.alerta-error  { background: #fdecea; color: #8a1c1c; }
+.alerta-exito  { background: #e8f5e9; color: #1b5e20; }
+.alerta-info   { background: #eef4fd; color: #0d47a1; }
 .card {
   background: #fff;
   border-radius: 6px;

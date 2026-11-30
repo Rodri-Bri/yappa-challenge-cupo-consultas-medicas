@@ -5,6 +5,8 @@ VisualStudioVersion = 18.3.11527.330 d18.3
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ConsultasPlan", "ConsultasPlan.csproj", "{0204B221-26F8-4734-9F1E-D58BD19D629F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ConsultasPlan.Tests", "..\tests\ConsultasPlan.Tests\ConsultasPlan.Tests.csproj", "{64F211D7-A627-4DD7-812C-378E9C0B1F1A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{0204B221-26F8-4734-9F1E-D58BD19D629F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{0204B221-26F8-4734-9F1E-D58BD19D629F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{0204B221-26F8-4734-9F1E-D58BD19D629F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{64F211D7-A627-4DD7-812C-378E9C0B1F1A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{64F211D7-A627-4DD7-812C-378E9C0B1F1A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{64F211D7-A627-4DD7-812C-378E9C0B1F1A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{64F211D7-A627-4DD7-812C-378E9C0B1F1A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

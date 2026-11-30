@@ -1,125 +1,83 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using ConsultasPlan.Data;
+using ConsultasPlan.Contracts.Consultas;
 using ConsultasPlan.Models;
+using ConsultasPlan.Services;
 
 namespace ConsultasPlan.Controllers;
 
 [ApiController]
 [Route("[controller]")]
+[Produces("application/json")]
+[ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
 public class ConsultasController : ControllerBase
 {
-    private readonly AppDbContext _context;
+    private readonly IConsultaService _consultas;
 
-    public ConsultasController(AppDbContext context)
+    public ConsultasController(IConsultaService consultas)
     {
-        _context = context;
+        _consultas = consultas;
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    [ProducesResponseType(typeof(IReadOnlyList<ConsultaResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAll(CancellationToken ct)
     {
-        var consultas = await _context.Consultas
-            .Include(c => c.Afiliado)
-            .Include(c => c.Profesional)
-            .ToListAsync();
-        return Ok(consultas);
+        return Ok(await _consultas.ListarAsync(ct));
     }
 
-    [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(int id)
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(ConsultaDetalleResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetById(int id, CancellationToken ct)
     {
-        var consulta = await _context.Consultas
-            .Include(c => c.Afiliado)
-            .Include(c => c.Profesional)
-            .FirstOrDefaultAsync(c => c.Id == id);
-        if (consulta == null) return NotFound();
-        return Ok(consulta);
+        return Ok(await _consultas.ObtenerAsync(id, ct));
     }
 
     [HttpPost]
-    public async Task<IActionResult> CrearConsulta([FromBody] Consulta consulta)
+    [ProducesResponseType(typeof(ConsultaDetalleResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> CrearConsulta([FromBody] CrearConsultaRequest request, CancellationToken ct)
     {
-        var afiliado = await _context.Afiliados.FindAsync(consulta.AfiliadoId);
-        if (afiliado == null)
-            return NotFound(new { mensaje = "Afiliado no encontrado." });
-
-        if (afiliado.Bloqueado)
-            return BadRequest(new { mensaje = "El afiliado se encuentra bloqueado para agendar consultas." });
-
-        var profesionalExiste = await _context.Profesionales.AnyAsync(p => p.Id == consulta.ProfesionalId);
-        if (!profesionalExiste)
-            return NotFound(new { mensaje = "Profesional no encontrado." });
-
-        var consultaConflicto = await _context.Consultas.AnyAsync(c =>
-            c.ProfesionalId == consulta.ProfesionalId &&
-            c.FechaHora == consulta.FechaHora &&
-            c.Estado != EstadoConsulta.Cancelado);
-        if (consultaConflicto)
-            return BadRequest(new { mensaje = "El profesional ya tiene una consulta en ese horario." });
-
-        consulta.FechaCreacion = DateTime.UtcNow;
-        consulta.Estado = EstadoConsulta.Pendiente;
-        _context.Consultas.Add(consulta);
-        await _context.SaveChangesAsync();
+        var consulta = await _consultas.CrearAsync(request, ct);
         return CreatedAtAction(nameof(GetById), new { id = consulta.Id }, consulta);
     }
 
-    [HttpGet("cancelar/{id}")]
-    public async Task<IActionResult> CancelarConsulta(int id)
+    [HttpPost("{id:int}/cancelacion")]
+    [ProducesResponseType(typeof(ConsultaDetalleResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> CancelarConsulta(int id, CancellationToken ct)
     {
-        var consulta = await _context.Consultas.FindAsync(id);
-        if (consulta == null) return NotFound();
-
-        if (consulta.FechaHora - DateTime.Now < TimeSpan.FromHours(23))
-            return BadRequest(new { mensaje = "No se puede cancelar con menos de 24 horas de anticipación." });
-
-        consulta.Estado = EstadoConsulta.Cancelado;
-        await _context.SaveChangesAsync();
-        return Ok(consulta);
+        return Ok(await _consultas.CambiarEstadoAsync(id, EstadoConsulta.Cancelado, ct));
     }
 
-    [HttpPost("{id}/inasistencia")]
-    public async Task<IActionResult> MarcarInasistencia(int id)
+    [HttpPost("{id:int}/inasistencia")]
+    [ProducesResponseType(typeof(ConsultaDetalleResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> MarcarInasistencia(int id, CancellationToken ct)
     {
-        var consulta = await _context.Consultas.FindAsync(id);
-        if (consulta == null) return NotFound();
-
-        if (consulta.FechaHora > DateTime.Now)
-            return BadRequest(new { mensaje = "No se puede registrar una inasistencia sobre una consulta futura." });
-
-        consulta.Estado = EstadoConsulta.Inasistencia;
-        await _context.SaveChangesAsync();
-        return Ok(consulta);
+        return Ok(await _consultas.CambiarEstadoAsync(id, EstadoConsulta.Inasistencia, ct));
     }
 
-    [HttpPost("{id}/atencion")]
-    public async Task<IActionResult> RegistrarAtencion(int id)
+    [HttpPost("{id:int}/atencion")]
+    [ProducesResponseType(typeof(ConsultaDetalleResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> RegistrarAtencion(int id, CancellationToken ct)
     {
-        var consulta = await _context.Consultas.FindAsync(id);
-        if (consulta == null) return NotFound();
-
-        if (!consulta.FechaHora.IsInCurrentYear())
-            return BadRequest(new { mensaje = "Solo se pueden registrar atenciones de consultas del año en curso." });
-
-        consulta.Estado = EstadoConsulta.Atendido;
-        await _context.SaveChangesAsync();
-        return Ok(consulta);
+        return Ok(await _consultas.CambiarEstadoAsync(id, EstadoConsulta.Atendido, ct));
     }
 
-    [HttpPut("{id}/estado")]
-    public async Task<IActionResult> ActualizarEstado(int id, [FromBody] ActualizarEstadoRequest request)
+    [HttpPut("{id:int}/estado")]
+    [ProducesResponseType(typeof(ConsultaDetalleResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ActualizarEstado(int id, [FromBody] ActualizarEstadoRequest request, CancellationToken ct)
     {
-        var consulta = await _context.Consultas.FindAsync(id);
-        if (consulta == null) return NotFound();
-
-        consulta.Estado = request.Estado;
-        await _context.SaveChangesAsync();
-        return Ok(consulta);
+        return Ok(await _consultas.CambiarEstadoAsync(id, request.Estado!.Value, ct));
     }
-}
-
-public class ActualizarEstadoRequest
-{
-    public EstadoConsulta Estado { get; set; }
 }

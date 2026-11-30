@@ -1,29 +1,40 @@
-import axios from 'axios'
+import { http } from './http'
 
-const BASE_URL = 'http://localhost:5000'
+const datos = (promesa) => promesa.then((respuesta) => respuesta.data)
+const id = (valor) => encodeURIComponent(valor)
+
+export const authApi = {
+  login: (credenciales) => datos(http.post('/auth/login', credenciales))
+}
 
 export const consultasApi = {
-  getAll:             ()          => axios.get(`${BASE_URL}/consultas`),
-  getById:            (id)        => axios.get(`${BASE_URL}/consultas/${id}`),
-  create:             (data)      => axios.post(`${BASE_URL}/consultas`, data),
-  cancelar:           (id)        => axios.get(`${BASE_URL}/consultas/cancelar/${id}`),
-  marcarInasistencia: (id)        => axios.post(`${BASE_URL}/consultas/${id}/inasistencia`),
-  registrarAtencion:  (id)        => axios.post(`${BASE_URL}/consultas/${id}/atencion`),
-  actualizarEstado:   (id, data)  => axios.put(`${BASE_URL}/consultas/${id}/estado`, data)
+  getAll:             ()          => datos(http.get('/consultas')),
+  getById:            (consultaId) => datos(http.get(`/consultas/${id(consultaId)}`)),
+  create:             (data)      => datos(http.post('/consultas', data)),
+  cancelar:           (consultaId) => datos(http.post(`/consultas/${id(consultaId)}/cancelacion`)),
+  marcarInasistencia: (consultaId) => datos(http.post(`/consultas/${id(consultaId)}/inasistencia`)),
+  registrarAtencion:  (consultaId) => datos(http.post(`/consultas/${id(consultaId)}/atencion`)),
+  actualizarEstado:   (consultaId, data) => datos(http.put(`/consultas/${id(consultaId)}/estado`, data))
 }
 
 export const afiliadosApi = {
-  getAll:  ()          => axios.get(`${BASE_URL}/afiliados`),
-  getById: (id)        => axios.get(`${BASE_URL}/afiliados/${id}`),
-  create:  (data)      => axios.post(`${BASE_URL}/afiliados`, data),
-  update:  (id, data)  => axios.put(`${BASE_URL}/afiliados/${id}`, data),
-  delete:  (id)        => axios.delete(`${BASE_URL}/afiliados/${id}`)
+  getAll:    ()                  => datos(http.get('/afiliados')),
+  getById:   (afiliadoId)        => datos(http.get(`/afiliados/${id(afiliadoId)}`)),
+  getCupos:  (afiliadoId, anio)  => datos(http.get(`/afiliados/${id(afiliadoId)}/cupos`, { params: { anio } })),
+  reactivar: (dni)               => datos(http.post('/afiliados/reactivacion', { dni })),
+  create:    (data)              => datos(http.post('/afiliados', data)),
+  update:    (afiliadoId, data)  => datos(http.put(`/afiliados/${id(afiliadoId)}`, data)),
+  delete:    (afiliadoId)        => datos(http.delete(`/afiliados/${id(afiliadoId)}`))
 }
 
 export const profesionalesApi = {
-  getAll: () => axios.get(`${BASE_URL}/profesionales`)
+  getAll: () => datos(http.get('/profesionales'))
+}
+
+export const agendaApi = {
+  getParametros: () => datos(http.get('/agenda/parametros'))
 }
 
 export const sedesApi = {
-  getAll: () => axios.get(`${BASE_URL}/sedes`)
+  getAll: () => datos(http.get('/sedes'))
 }

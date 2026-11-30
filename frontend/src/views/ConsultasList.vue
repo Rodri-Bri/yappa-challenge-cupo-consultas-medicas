@@ -1,7 +1,12 @@
 <template>
   <div>
-    <h2>Consultas</h2>
-    <table v-if="consultas.length">
+    <div class="encabezado">
+      <h2>Consultas</h2>
+      <router-link class="boton" :to="{ name: RUTAS.CONSULTA_NUEVA }">Nueva consulta</router-link>
+    </div>
+    <MensajeAlerta :mensaje="errorGeneral" />
+    <p v-if="cargando">{{ MENSAJES.CARGANDO }}</p>
+    <table v-else-if="consultas.length">
       <thead>
         <tr>
           <th>#</th>
@@ -18,56 +23,62 @@
       <tbody>
         <tr v-for="consulta in consultas" :key="consulta.id">
           <td>{{ consulta.id }}</td>
-          <td>{{ consulta.afiliado?.nombreCompleto }}</td>
-          <td>{{ consulta.profesional?.nombreCompleto }}</td>
-          <td>{{ consulta.profesional?.especialidad }}</td>
-          <td>{{ formatFecha(consulta.fechaHora) }}</td>
+          <td>{{ consulta.afiliadoNombre }}</td>
+          <td>{{ consulta.profesionalNombre }}</td>
+          <td>{{ consulta.especialidad }}</td>
+          <td>{{ formatearFechaHora(consulta.fechaHora) }}</td>
           <td>{{ consulta.modalidad }}</td>
           <td>
-            <span :class="['badge', `badge-${consulta.estado?.toLowerCase()}`]">{{ consulta.estado }}</span>
+            <span :class="['badge', `badge-${consulta.estado.toLowerCase()}`]">{{ consulta.estado }}</span>
           </td>
           <td>{{ consulta.motivo }}</td>
-          <td>
-            <router-link :to="`/consultas/${consulta.id}`">Ver</router-link>
-            <button class="btn-danger" style="margin-left: 8px" @click="cancelar(consulta.id)">Cancelar</button>
+          <td class="acciones">
+            <router-link :to="{ name: RUTAS.CONSULTA_DETALLE, params: { id: consulta.id } }">Ver</router-link>
+            <button v-if="puedeCancelarse(consulta)" class="btn-danger" :disabled="enviando" @click="cancelar(consulta)">
+              Cancelar
+            </button>
           </td>
         </tr>
       </tbody>
     </table>
-    <p v-else>No hay consultas registradas.</p>
+    <p v-else-if="!errorGeneral">{{ MENSAJES.SIN_CONSULTAS }}</p>
   </div>
 </template>
 
-<script>
+<script setup>
+import { onMounted, ref } from 'vue'
+import MensajeAlerta from '../components/MensajeAlerta.vue'
+import { aplicarTransicion } from '../services/transicionesConsulta'
+import { useEnvio } from '../composables/useEnvio'
+import { ACCIONES_POR_ESTADO, ESTADOS } from '../constants/dominio'
+import { MENSAJES } from '../constants/mensajes'
+import { RUTAS } from '../constants/rutas'
 import { consultasApi } from '../services/api'
+import { formatearFechaHora } from '../utils/formato'
 
-export default {
-  name: 'ConsultasList',
-  data() {
-    return {
-      consultas: []
-    }
-  },
-  async mounted() {
-    try {
-      const res = await consultasApi.getAll()
-      this.consultas = res.data
-    } catch {
-      alert('Error al procesar la solicitud')
-    }
-  },
-  methods: {
-    formatFecha(fecha) {
-      return new Date(fecha).toLocaleString('es-AR')
-    },
-    async cancelar(id) {
-      await consultasApi.cancelar(id)
-    }
+const consultas = ref([])
+const cargando = ref(true)
+const { enviando, errorGeneral, ejecutar } = useEnvio()
+
+const puedeCancelarse = (consulta) => consulta.transicionesPermitidas.includes(ESTADOS.CANCELADO)
+
+const cancelar = async (consulta) => {
+  if (!window.confirm(ACCIONES_POR_ESTADO[ESTADOS.CANCELADO].confirmacion)) return
+  const actualizada = await ejecutar(() => aplicarTransicion(consulta.id, ESTADOS.CANCELADO))
+  if (actualizada) {
+    Object.assign(consulta, { estado: actualizada.estado, transicionesPermitidas: actualizada.transicionesPermitidas })
   }
 }
+
+onMounted(async () => {
+  consultas.value = (await ejecutar(consultasApi.getAll)) ?? []
+  cargando.value = false
+})
 </script>
 
 <style scoped>
+.acciones { white-space: nowrap; }
+.acciones button { margin-left: 8px; }
 .badge {
   padding: 3px 10px;
   border-radius: 12px;
