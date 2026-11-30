@@ -1,69 +1,80 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using ConsultasPlan.Data;
-using ConsultasPlan.Models;
+using ConsultasPlan.Contracts.Afiliados;
+using ConsultasPlan.Security;
+using ConsultasPlan.Services;
 
 namespace ConsultasPlan.Controllers;
 
 [ApiController]
 [Route("[controller]")]
+[Produces("application/json")]
+[ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
 public class AfiliadosController : ControllerBase
 {
-    private readonly AppDbContext _context;
+    private readonly IAfiliadoService _afiliados;
 
-    public AfiliadosController(AppDbContext context)
+    public AfiliadosController(IAfiliadoService afiliados)
     {
-        _context = context;
+        _afiliados = afiliados;
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    [ProducesResponseType(typeof(IReadOnlyList<AfiliadoResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAll(CancellationToken ct)
     {
-        var afiliados = await _context.Afiliados.ToListAsync();
-        return Ok(afiliados);
+        return Ok(await _afiliados.ListarAsync(ct));
     }
 
-    [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(int id)
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(AfiliadoResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetById(int id, CancellationToken ct)
     {
-        var afiliado = await _context.Afiliados.FindAsync(id);
-        if (afiliado == null) return NotFound();
-        return Ok(afiliado);
+        return Ok(await _afiliados.ObtenerAsync(id, ct));
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] Afiliado afiliado)
+    [ProducesResponseType(typeof(AfiliadoResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Create([FromBody] AfiliadoRequest request, CancellationToken ct)
     {
-        afiliado.createdAt = DateTime.UtcNow;
-        afiliado.isActive = true;
-        _context.Afiliados.Add(afiliado);
-        await _context.SaveChangesAsync();
+        var afiliado = await _afiliados.CrearAsync(request, ct);
         return CreatedAtAction(nameof(GetById), new { id = afiliado.Id }, afiliado);
     }
 
-    [HttpPut("{id}")]
-    public async Task<IActionResult> Update(int id, [FromBody] Afiliado afiliado)
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(typeof(AfiliadoResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Update(int id, [FromBody] AfiliadoRequest request, CancellationToken ct)
     {
-        var existing = await _context.Afiliados.FindAsync(id);
-        if (existing == null) return NotFound();
-
-        existing.NombreCompleto = afiliado.NombreCompleto;
-        existing.DNI = afiliado.DNI;
-        existing.Email = afiliado.Email;
-        existing.Telefono = afiliado.Telefono;
-
-        await _context.SaveChangesAsync();
-        return Ok(existing);
+        return Ok(await _afiliados.ActualizarAsync(id, request, ct));
     }
 
-    [HttpDelete("{id}")]
-    public async Task<IActionResult> Delete(int id)
+    [HttpPost("reactivacion")]
+    [Authorize(Policy = PoliticasAutorizacion.SoloAdministrador)]
+    [ProducesResponseType(typeof(AfiliadoResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Reactivar([FromBody] ReactivarAfiliadoRequest request, CancellationToken ct)
     {
-        var afiliado = await _context.Afiliados.FindAsync(id);
-        if (afiliado == null) return NotFound();
+        return Ok(await _afiliados.ReactivarAsync(request, ct));
+    }
 
-        _context.Afiliados.Remove(afiliado);
-        await _context.SaveChangesAsync();
+    [HttpDelete("{id:int}")]
+    [Authorize(Policy = PoliticasAutorizacion.SoloAdministrador)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        await _afiliados.DarDeBajaAsync(id, ct);
         return NoContent();
     }
 }

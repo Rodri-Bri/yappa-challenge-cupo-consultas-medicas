@@ -4,11 +4,12 @@ namespace ConsultasPlan.Data;
 
 public static class DbSeeder
 {
-    public static void Seed(AppDbContext db)
-    {
-        if (db.Sedes.Any()) return;
+    private const string EspecialidadNutricion = "Nutrición";
 
-        var hoy = DateTime.Now;
+    public static bool Seed(AppDbContext db, DateTime hoy, DateTime ahoraUtc)
+    {
+        if (db.Sedes.Any()) return false;
+
         var y = hoy.Year;
 
         var sedes = new[]
@@ -22,12 +23,12 @@ public static class DbSeeder
 
         var profesionales = new[]
         {
-            new Profesional { NombreCompleto = "Dr. Alejandro Ríos",   Especialidad = "Clínica Médica", SedeId = sedes[0].Id },
-            new Profesional { NombreCompleto = "Dra. Valentina Mora",  Especialidad = "Pediatría",      SedeId = sedes[0].Id },
-            new Profesional { NombreCompleto = "Dr. Carlos Benítez",   Especialidad = "Cardiología",    SedeId = sedes[1].Id },
-            new Profesional { NombreCompleto = "Lic. Julieta Arana",   Especialidad = "Nutrición",      SedeId = sedes[1].Id },
-            new Profesional { NombreCompleto = "Lic. Tomás Ibarra",    Especialidad = "Nutrición",      SedeId = sedes[2].Id },
-            new Profesional { NombreCompleto = "Dr. Martín Gutiérrez", Especialidad = "Traumatología",  SedeId = sedes[2].Id }
+            new Profesional { NombreCompleto = "Dr. Alejandro Ríos",   Especialidad = "Clínica Médica",      SedeId = sedes[0].Id },
+            new Profesional { NombreCompleto = "Dra. Valentina Mora",  Especialidad = "Pediatría",           SedeId = sedes[0].Id },
+            new Profesional { NombreCompleto = "Dr. Carlos Benítez",   Especialidad = "Cardiología",         SedeId = sedes[1].Id },
+            new Profesional { NombreCompleto = "Lic. Julieta Arana",   Especialidad = EspecialidadNutricion, SedeId = sedes[1].Id },
+            new Profesional { NombreCompleto = "Lic. Tomás Ibarra",    Especialidad = EspecialidadNutricion, SedeId = sedes[2].Id },
+            new Profesional { NombreCompleto = "Dr. Martín Gutiérrez", Especialidad = "Traumatología",       SedeId = sedes[2].Id }
         };
         db.Profesionales.AddRange(profesionales);
         db.SaveChanges();
@@ -40,9 +41,9 @@ public static class DbSeeder
         Afiliado A(string nombre, string dni, string email, string tel, int usadas, bool bloqueado, DateTime? fechaBloqueo, DateTime alta) =>
             new Afiliado
             {
-                NombreCompleto = nombre, DNI = dni, Email = email, Telefono = tel, Plan = "Plan Integral",
+                NombreCompleto = nombre, DNI = dni, Email = email, Telefono = tel, Plan = PlanesCobertura.Integral,
                 ConsultasUsadas = usadas, Bloqueado = bloqueado, FechaBloqueo = fechaBloqueo,
-                createdAt = alta, isActive = true
+                CreatedAt = alta, IsActive = true
             };
 
         var afiliados = new[]
@@ -68,45 +69,38 @@ public static class DbSeeder
                 AfiliadoId = a.Id,
                 ProfesionalId = p.Id,
                 FechaHora = fecha,
-                Estado = estado,
+                Estado = fecha > hoy && estado is (EstadoConsulta.Atendido or EstadoConsulta.Inasistencia) ? EstadoConsulta.Pendiente : estado,
                 Modalidad = modalidad,
-                FechaCreacion = fecha < hoy ? fecha.AddDays(-5) : hoy,
+                FechaCreacion = fecha < hoy ? fecha.AddDays(-5) : ahoraUtc,
                 Motivo = motivo
             });
         }
 
-        // 1: sin historial de nutrición
         C(afiliados[0], clinica, hoy.Date.AddDays(10).AddHours(9), EstadoConsulta.Pendiente, ModalidadConsulta.Presencial, "Control anual");
 
-        // 2: 5 consultas de nutrición en el año (junio a octubre)
         for (var m = 6; m <= 10; m++)
             C(afiliados[1], nutri1, new DateTime(y, m, 10, 11, 0, 0), EstadoConsulta.Atendido, ModalidadConsulta.Presencial, "Seguimiento nutricional");
 
-        // 3: 6 consultas de nutrición en el año (enero a junio)
         for (var m = 1; m <= 6; m++)
             C(afiliados[2], nutri2, new DateTime(y, m, 10, 10, 0, 0), EstadoConsulta.Atendido, ModalidadConsulta.Presencial, "Seguimiento nutricional");
 
-        // 4: ya tuvo una consulta de nutrición en el mes corriente
         C(afiliados[3], nutri1, new DateTime(y, hoy.Month, 1, 10, 0, 0), EstadoConsulta.Atendido, ModalidadConsulta.Presencial, "Plan alimentario");
 
-        // 5: una virtual atendida y una presencial cancelada
         var mesAnterior = hoy.AddMonths(-1);
         var dosMesesAtras = hoy.AddMonths(-2);
         C(afiliados[4], nutri1, new DateTime(mesAnterior.Year, mesAnterior.Month, 15, 16, 0, 0), EstadoConsulta.Atendido, ModalidadConsulta.Virtual, "Consulta de seguimiento");
         C(afiliados[4], nutri2, new DateTime(dosMesesAtras.Year, dosMesesAtras.Month, 15, 16, 0, 0), EstadoConsulta.Cancelado, ModalidadConsulta.Presencial, "Primera consulta");
 
-        // 6: una inasistencia y una consulta futura
         C(afiliados[5], nutri2, new DateTime(mesAnterior.Year, mesAnterior.Month, 20, 9, 0, 0), EstadoConsulta.Inasistencia, ModalidadConsulta.Presencial, "Control de peso");
         C(afiliados[5], nutri1, hoy.Date.AddDays(20).AddHours(15), EstadoConsulta.Pendiente, ModalidadConsulta.Presencial, "Control de peso");
 
-        // 7: afiliado bloqueado
         C(afiliados[6], clinica, new DateTime(y, 2, 12, 9, 0, 0), EstadoConsulta.Cancelado, ModalidadConsulta.Presencial, "Chequeo general");
 
-        // 8: consulta de nutrición del año anterior y una de cardiología de este año
         C(afiliados[7], nutri1, new DateTime(y - 1, 12, 15, 11, 0, 0), EstadoConsulta.Atendido, ModalidadConsulta.Presencial, "Plan alimentario");
         C(afiliados[7], cardio, new DateTime(y, 3, 8, 11, 0, 0), EstadoConsulta.Atendido, ModalidadConsulta.Presencial, "Electrocardiograma de rutina");
 
         db.Consultas.AddRange(consultas);
         db.SaveChanges();
+        return true;
     }
 }

@@ -1,24 +1,26 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using ConsultasPlan.Data;
+using ConsultasPlan.Contracts.Catalogos;
+using ConsultasPlan.Services;
 
 namespace ConsultasPlan.Controllers;
 
 [ApiController]
 [Route("[controller]")]
+[Produces("application/json")]
+[ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
 public class ProfesionalesController : ControllerBase
 {
-    private readonly AppDbContext _context;
+    private readonly ICatalogoService _catalogo;
 
-    public ProfesionalesController(AppDbContext context)
+    public ProfesionalesController(ICatalogoService catalogo)
     {
-        _context = context;
+        _catalogo = catalogo;
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    [ProducesResponseType(typeof(IReadOnlyList<ProfesionalResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAll(CancellationToken ct)
     {
-        var profesionales = await _context.Profesionales.Include(p => p.Sede).ToListAsync();
-        return Ok(profesionales);
+        return Ok(await _catalogo.ListarProfesionalesAsync(ct));
     }
 }

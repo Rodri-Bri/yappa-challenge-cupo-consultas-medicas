@@ -1,24 +1,26 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using ConsultasPlan.Data;
+using ConsultasPlan.Contracts.Catalogos;
+using ConsultasPlan.Services;
 
 namespace ConsultasPlan.Controllers;
 
 [ApiController]
 [Route("[controller]")]
+[Produces("application/json")]
+[ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
 public class SedesController : ControllerBase
 {
-    private readonly AppDbContext _context;
+    private readonly ICatalogoService _catalogo;
 
-    public SedesController(AppDbContext context)
+    public SedesController(ICatalogoService catalogo)
     {
-        _context = context;
+        _catalogo = catalogo;
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    [ProducesResponseType(typeof(IReadOnlyList<SedeResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAll(CancellationToken ct)
     {
-        var sedes = await _context.Sedes.ToListAsync();
-        return Ok(sedes);
+        return Ok(await _catalogo.ListarSedesAsync(ct));
     }
 }
