@@ -22,7 +22,10 @@ namespace ConsultasPlan.Tests.Integracion;
 
 public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
+    private const int RobertoSeisConsultas = 3;
+    private const int SofiaConsultaEnJunio = 4;
     private const int CarolinaSinConsultasFuturas = 8;
+    private const int LicJulietaArana = 4;
     private const int DrRios = 1;
 
     private static StringContent JsonCrudo(string json) => new(json, Encoding.UTF8, "application/json");
@@ -141,6 +144,34 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var cuerpo = await cliente.GetStringAsync("/afiliados");
 
         cuerpo.Should().NotContain("consultasUsadas").And.NotContain("isActive").And.NotContain("passwordHash");
+    }
+
+    [Fact]
+    public async Task Rechaza_la_consulta_que_excede_el_cupo_anual_de_nutricion()
+    {
+        var cliente = await factory.ClienteAutenticadoAsync();
+
+        var respuesta = await cliente.PostAsJsonAsync("/consultas", new CrearConsultaRequest(
+            RobertoSeisConsultas, LicJulietaArana, ModalidadConsulta.Presencial, new DateTime(2026, 9, 7, 10, 0, 0), "Control"), Json.Opciones);
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await LeerJson(respuesta)).GetProperty("codigo").GetString().Should().Be(CodigosError.CupoAnualAgotado);
+    }
+
+    [Fact]
+    public async Task Aplica_el_tope_mensual_y_permite_el_mes_siguiente()
+    {
+        var cliente = await factory.ClienteAutenticadoAsync();
+
+        var mismoMes = await cliente.PostAsJsonAsync("/consultas", new CrearConsultaRequest(
+            SofiaConsultaEnJunio, LicJulietaArana, ModalidadConsulta.Presencial, new DateTime(2026, 6, 22, 10, 0, 0), "Control"), Json.Opciones);
+        var mesSiguiente = await cliente.PostAsJsonAsync("/consultas", new CrearConsultaRequest(
+            SofiaConsultaEnJunio, LicJulietaArana, ModalidadConsulta.Presencial, new DateTime(2026, 7, 6, 10, 0, 0), "Control"), Json.Opciones);
+
+        mismoMes.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await LeerJson(mismoMes)).GetProperty("codigo").GetString().Should().Be(CodigosError.CupoMensualAgotado);
+        mesSiguiente.StatusCode.Should().Be(HttpStatusCode.Created);
+        mesSiguiente.Headers.Location.Should().NotBeNull();
     }
 
     [Fact]

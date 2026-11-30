@@ -38,6 +38,10 @@
         <small class="contador">{{ formulario.motivo.length }}/{{ REGLAS_CAMPOS.MOTIVO_MAX }}</small>
       </CampoFormulario>
 
+      <div v-if="cupoAplicable" :class="['aviso-cupo', { advertencia: avisoCupo }]" aria-live="polite">
+        <ResumenCupos :cupos="[cupoAplicable]" />
+        <p v-if="avisoCupo">{{ avisoCupo }}</p>
+      </div>
 
       <button type="submit" :disabled="enviando">{{ enviando ? 'Guardando...' : 'Confirmar consulta' }}</button>
     </form>
@@ -45,15 +49,16 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import CampoFormulario from '../components/CampoFormulario.vue'
 import MensajeAlerta from '../components/MensajeAlerta.vue'
+import ResumenCupos from '../components/ResumenCupos.vue'
 import { useEnvio } from '../composables/useEnvio'
 import { MODALIDADES } from '../constants/dominio'
 import { RUTAS } from '../constants/rutas'
 import { afiliadosApi, agendaApi, consultasApi, profesionalesApi } from '../services/api'
-import { aValorDatetimeLocal } from '../utils/formato'
+import { aValorDatetimeLocal, nombreDeMes, normalizarTexto } from '../utils/formato'
 import { REGLAS_CAMPOS, validarConsulta } from '../utils/validaciones'
 
 const router = useRouter()
@@ -68,8 +73,39 @@ const formulario = reactive({
 })
 const afiliados = ref([])
 const profesionales = ref([])
+const cupos = ref([])
 const parametrosAgenda = ref(null)
 const fechaMinima = aValorDatetimeLocal(new Date())
+
+const profesionalSeleccionado = computed(() => profesionales.value.find((p) => p.id === formulario.profesionalId))
+const fechaSeleccionada = computed(() => (formulario.fechaHora ? new Date(formulario.fechaHora) : null))
+const anioConsulta = computed(() => fechaSeleccionada.value?.getFullYear() ?? new Date().getFullYear())
+
+const cupoAplicable = computed(() =>
+  cupos.value.find((cupo) =>
+    cupo.modalidad === formulario.modalidad &&
+    normalizarTexto(cupo.especialidad) === normalizarTexto(profesionalSeleccionado.value?.especialidad)))
+
+const avisoCupo = computed(() => {
+  const cupo = cupoAplicable.value
+  if (!cupo) return ''
+  if (cupo.disponibles === 0) return `El afiliado ya no tiene consultas disponibles en ${cupo.anio}.`
+  const mes = fechaSeleccionada.value ? fechaSeleccionada.value.getMonth() + 1 : null
+  return mes && cupo.mesesCompletos.includes(mes)
+    ? `El afiliado ya tiene una consulta en ${nombreDeMes(mes)}: el plan permite ${cupo.maximoMensual} por mes.`
+    : ''
+})
+
+watch([() => formulario.afiliadoId, anioConsulta], async ([afiliadoId, anio], _anteriores, alInvalidar) => {
+  let vigente = true
+  alInvalidar(() => { vigente = false })
+  cupos.value = []
+  if (!afiliadoId) return
+  const resultado = await afiliadosApi.getCupos(afiliadoId, anio).catch(() => [])
+  if (vigente) {
+    cupos.value = resultado
+  }
+})
 
 const guardar = async () => {
   if (!validar(validarConsulta(formulario, { diasMaximos: parametrosAgenda.value?.diasMaximosAnticipacion }))) return
@@ -98,4 +134,6 @@ onMounted(async () => {
 <style scoped>
 .formulario { max-width: 560px; }
 .contador { display: block; text-align: right; font-size: 12px; color: #777; margin-top: 4px; }
+.aviso-cupo { background: #eef4fd; border-radius: 4px; padding: 10px 12px; margin-bottom: 18px; font-size: 13px; }
+.aviso-cupo.advertencia { background: #fdecea; color: #8a1c1c; }
 </style>

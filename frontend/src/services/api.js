@@ -20,6 +20,7 @@ export const consultasApi = {
 export const afiliadosApi = {
   getAll:    ()                  => datos(http.get('/afiliados')),
   getById:   (afiliadoId)        => datos(http.get(`/afiliados/${id(afiliadoId)}`)),
+  getCupos:  (afiliadoId, anio)  => datos(http.get(`/afiliados/${id(afiliadoId)}/cupos`, { params: { anio } })),
   reactivar: (dni)               => datos(http.post('/afiliados/reactivacion', { dni })),
   create:    (data)              => datos(http.post('/afiliados', data)),
   update:    (afiliadoId, data)  => datos(http.put(`/afiliados/${id(afiliadoId)}`, data)),

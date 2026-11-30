@@ -1,4 +1,5 @@
 using ConsultasPlan.Models;
+using ConsultasPlan.Models.Cupos;
 
 namespace ConsultasPlan.Common;
 
@@ -64,4 +65,13 @@ public static class ErroresNegocio
     public static ErrorNegocio TransicionInvalida(EstadoConsulta origen, EstadoConsulta destino) =>
         new(CodigosError.TransicionDeEstadoInvalida, $"Una consulta en estado {origen} no puede pasar a {destino}.", TipoError.ReglaDeNegocio);
 
+    public static ErrorNegocio CupoAnualAgotado(ReglaCupo regla, int anio) =>
+        new(CodigosError.CupoAnualAgotado,
+            $"El afiliado ya utilizó las {regla.MaximoAnual} consultas de {regla.Especialidad} ({regla.Modalidad}) que incluye el plan para {anio}.",
+            TipoError.ReglaDeNegocio);
+
+    public static ErrorNegocio CupoMensualAgotado(ReglaCupo regla) =>
+        new(CodigosError.CupoMensualAgotado,
+            $"El plan incluye como máximo {regla.MaximoMensual} consulta(s) de {regla.Especialidad} ({regla.Modalidad}) por mes y el afiliado ya la utilizó en ese mes.",
+            TipoError.ReglaDeNegocio);
 }

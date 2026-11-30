@@ -5,6 +5,9 @@ namespace ConsultasPlan.Common;
 
 public static class TextoNormalizado
 {
+    public static bool SonEquivalentes(string? a, string? b) =>
+        string.Equals(Normalizar(a), Normalizar(b), StringComparison.Ordinal);
+
     public static string Normalizar(string? texto)
     {
         if (string.IsNullOrWhiteSpace(texto))

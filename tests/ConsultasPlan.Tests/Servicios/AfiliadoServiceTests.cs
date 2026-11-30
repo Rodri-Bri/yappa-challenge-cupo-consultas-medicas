@@ -13,9 +13,14 @@ public sealed class AfiliadoServiceTests : IDisposable
 {
     private readonly BaseDePrueba _base = new();
 
+    private static readonly CupoConsultasOptions Cupos = new()
+    {
+        Reglas = [new ReglaCupoOptions { Especialidad = "Nutrición", Modalidad = ModalidadConsulta.Presencial, MaximoAnual = 6, MaximoMensual = 1 }]
+    };
 
     private static AfiliadoService CrearServicio(Data.AppDbContext contexto) =>
         new(contexto,
+            new CupoConsultasService(contexto, Options.Create(Cupos), Fechas.RelojNegocio()),
             Fechas.RelojNegocio(),
             NullLogger<AfiliadoService>.Instance);
 
@@ -39,6 +44,7 @@ public sealed class AfiliadoServiceTests : IDisposable
         creado.Plan.Should().Be(PlanesCobertura.Integral);
         creado.Bloqueado.Should().BeFalse();
         creado.FechaAlta.Should().Be(Fechas.AhoraUtc.UtcDateTime);
+        creado.CuposDelAnio.Should().ContainSingle().Which.Utilizadas.Should().Be(0);
     }
 
     [Fact]
@@ -91,7 +97,24 @@ public sealed class AfiliadoServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Un_afiliado_dado_de_baja_no_se_puede_volver_a_crear_pero_si_reactivar()
+    public async Task Informa_el_cupo_utilizado_del_anio_pedido()
+    {
+        var afiliado = _base.AgregarAfiliado("40111228");
+        _base.AgregarConsulta(afiliado, _base.Nutricionista, new DateTime(2025, 4, 10, 10, 0, 0));
+        _base.AgregarConsulta(afiliado, _base.Nutricionista, new DateTime(2026, 2, 10, 10, 0, 0));
+        _base.AgregarConsulta(afiliado, _base.OtraNutricionista, new DateTime(2026, 3, 10, 10, 0, 0), EstadoConsulta.Inasistencia);
+        _base.AgregarConsulta(afiliado, _base.Nutricionista, new DateTime(2026, 4, 10, 10, 0, 0), EstadoConsulta.Cancelado);
+
+        var cupos2026 = await ConServicio(s => s.ObtenerCuposAsync(afiliado.Id, null, CancellationToken.None));
+        var cupos2025 = await ConServicio(s => s.ObtenerCuposAsync(afiliado.Id, 2025, CancellationToken.None));
+
+        cupos2026.Single().Utilizadas.Should().Be(2);
+        cupos2026.Single().MesesUtilizados.Should().Equal(2, 3);
+        cupos2025.Single().Utilizadas.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Un_afiliado_dado_de_baja_no_se_puede_volver_a_crear_pero_si_reactivar_conservando_su_historial()
     {
         var afiliado = _base.AgregarAfiliado("40111230", activo: false);
         _base.AgregarConsulta(afiliado, _base.Nutricionista, new DateTime(2026, 2, 10, 10, 0, 0));
@@ -102,6 +125,7 @@ public sealed class AfiliadoServiceTests : IDisposable
         var reactivado = await ConServicio(s => s.ReactivarAsync(new ReactivarAfiliadoRequest(afiliado.DNI), CancellationToken.None));
 
         reactivado.Id.Should().Be(afiliado.Id);
+        reactivado.CuposDelAnio.Single().Utilizadas.Should().Be(1);
         var reactivarDeNuevo = () => ConServicio(s => s.ReactivarAsync(new ReactivarAfiliadoRequest(afiliado.DNI), CancellationToken.None));
         (await reactivarDeNuevo.Should().ThrowAsync<NegocioException>()).Which.Error.Codigo.Should().Be(CodigosError.AfiliadoYaActivo);
     }

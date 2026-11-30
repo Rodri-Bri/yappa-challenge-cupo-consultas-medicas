@@ -79,6 +79,29 @@ public class OpcionesTests
     }
 
     [Fact]
+    public void Falla_si_el_maximo_mensual_supera_al_anual()
+    {
+        Obtener<CupoConsultasOptions>(new()
+        {
+            ["CupoConsultas:Reglas:0:Especialidad"] = "Nutrición",
+            ["CupoConsultas:Reglas:0:Modalidad"] = "Presencial",
+            ["CupoConsultas:Reglas:0:MaximoAnual"] = "1",
+            ["CupoConsultas:Reglas:0:MaximoMensual"] = "2"
+        }, CupoConsultasOptions.Seccion).Should().Throw<InvalidOperationException>().WithMessage("*MaximoMensual*");
+    }
+
+    [Fact]
+    public void Falla_si_una_regla_de_cupo_no_declara_la_modalidad()
+    {
+        Obtener<CupoConsultasOptions>(new()
+        {
+            ["CupoConsultas:Reglas:0:Especialidad"] = "Nutrición",
+            ["CupoConsultas:Reglas:0:MaximoAnual"] = "6",
+            ["CupoConsultas:Reglas:0:MaximoMensual"] = "1"
+        }, CupoConsultasOptions.Seccion).Should().Throw<InvalidOperationException>().WithMessage("*Modalidad*");
+    }
+
+    [Fact]
     public void Falla_con_una_zona_horaria_inexistente()
     {
         Obtener<AgendaOptions>(new()

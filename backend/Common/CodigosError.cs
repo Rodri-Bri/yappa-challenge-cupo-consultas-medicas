@@ -22,4 +22,6 @@ public static class CodigosError
     public const string InasistenciaDeConsultaFutura = "INASISTENCIA_DE_CONSULTA_FUTURA";
     public const string CancelacionFueraDePlazo = "CANCELACION_FUERA_DE_PLAZO";
     public const string TransicionDeEstadoInvalida = "TRANSICION_DE_ESTADO_INVALIDA";
+    public const string CupoAnualAgotado = "CUPO_ANUAL_AGOTADO";
+    public const string CupoMensualAgotado = "CUPO_MENSUAL_AGOTADO";
 }

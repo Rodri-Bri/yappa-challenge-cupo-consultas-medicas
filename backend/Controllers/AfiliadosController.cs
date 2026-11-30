@@ -1,8 +1,11 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ConsultasPlan.Contracts.Afiliados;
+using ConsultasPlan.Contracts.Cupos;
 using ConsultasPlan.Security;
 using ConsultasPlan.Services;
+using ConsultasPlan.Validators;
 
 namespace ConsultasPlan.Controllers;
 
@@ -32,6 +35,17 @@ public class AfiliadosController : ControllerBase
     public async Task<IActionResult> GetById(int id, CancellationToken ct)
     {
         return Ok(await _afiliados.ObtenerAsync(id, ct));
+    }
+
+    [HttpGet("{id:int}/cupos")]
+    [ProducesResponseType(typeof(IReadOnlyList<ResumenCupoResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCupos(
+        int id,
+        [FromQuery, Range(ReglasDeCampos.AnioMinimoConsulta, ReglasDeCampos.AnioMaximoConsulta, ErrorMessage = MensajesValidacion.AnioFueraDeRango)] int? anio,
+        CancellationToken ct)
+    {
+        return Ok(await _afiliados.ObtenerCuposAsync(id, anio, ct));
     }
 
     [HttpPost]

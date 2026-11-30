@@ -12,6 +12,8 @@ public static class ReglasDeCampos
     public const string PatronTelefono = @"^\+?\d{8,15}$";
     public const int MotivoLargoMinimo = 3;
     public const int MotivoLargoMaximo = 500;
+    public const int AnioMinimoConsulta = 2000;
+    public const int AnioMaximoConsulta = 2100;
 }
 
 public static class MensajesValidacion
@@ -27,6 +29,7 @@ public static class MensajesValidacion
     public const string FechaFutura = "La fecha y hora debe ser posterior al momento actual.";
     public const string TextoConCaracteresDeControl = "El texto contiene caracteres no permitidos.";
     public const string UsuarioFormato = "El usuario solo puede contener letras, números, puntos, guiones y guiones bajos (3 a 50).";
+    public const string AnioFueraDeRango = "El año debe estar entre {1} y {2}.";
     public const string PasswordLargo = "La contraseña no puede superar los {MaxLength} caracteres.";
 
     public static string LargoEntre(string campo, int minimo, int maximo) =>

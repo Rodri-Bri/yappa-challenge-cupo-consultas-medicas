@@ -1,5 +1,6 @@
 using ConsultasPlan.Common;
 using ConsultasPlan.Contracts.Afiliados;
+using ConsultasPlan.Contracts.Cupos;
 using ConsultasPlan.Data;
 using ConsultasPlan.Logging;
 using ConsultasPlan.Models;
@@ -11,6 +12,7 @@ public interface IAfiliadoService
 {
     Task<IReadOnlyList<AfiliadoResponse>> ListarAsync(CancellationToken ct);
     Task<AfiliadoResponse> ObtenerAsync(int id, CancellationToken ct);
+    Task<IReadOnlyList<ResumenCupoResponse>> ObtenerCuposAsync(int id, int? anio, CancellationToken ct);
     Task<AfiliadoResponse> CrearAsync(AfiliadoRequest request, CancellationToken ct);
     Task<AfiliadoResponse> ActualizarAsync(int id, AfiliadoRequest request, CancellationToken ct);
     Task DarDeBajaAsync(int id, CancellationToken ct);
@@ -19,6 +21,7 @@ public interface IAfiliadoService
 
 public sealed class AfiliadoService(
     AppDbContext db,
+    ICupoConsultasService cupos,
     IRelojNegocio reloj,
     ILogger<AfiliadoService> logger) : IAfiliadoService
 {
@@ -30,13 +33,21 @@ public sealed class AfiliadoService(
             .OrderBy(a => a.NombreCompleto)
             .ToListAsync(ct);
 
-        return afiliados.Select(a => a.ARespuesta()).ToList();
+        var resumenes = await cupos.ResumirAsync(afiliados.Select(a => a.Id).ToList(), reloj.AhoraLocal.Year, ct);
+        return afiliados.Select(a => a.ARespuesta(resumenes[a.Id])).ToList();
     }
 
     public async Task<AfiliadoResponse> ObtenerAsync(int id, CancellationToken ct)
     {
         var afiliado = await BuscarActivoAsync(id, ct);
-        return afiliado.ARespuesta();
+        return await ConCuposAsync(afiliado, ct);
+    }
+
+    public async Task<IReadOnlyList<ResumenCupoResponse>> ObtenerCuposAsync(int id, int? anio, CancellationToken ct)
+    {
+        var afiliado = await BuscarActivoAsync(id, ct);
+        var resumenes = await cupos.ResumirAsync([afiliado.Id], anio ?? reloj.AhoraLocal.Year, ct);
+        return resumenes[afiliado.Id].Select(ResumenCupoResponse.Desde).ToList();
     }
 
     public async Task<AfiliadoResponse> CrearAsync(AfiliadoRequest request, CancellationToken ct)
@@ -60,7 +71,7 @@ public sealed class AfiliadoService(
         await db.SaveChangesAsync(ct);
 
         Log.AfiliadoCreado(logger, afiliado.Id);
-        return afiliado.ARespuesta();
+        return await ConCuposAsync(afiliado, ct);
     }
 
     public async Task<AfiliadoResponse> ActualizarAsync(int id, AfiliadoRequest request, CancellationToken ct)
@@ -72,7 +83,7 @@ public sealed class AfiliadoService(
         await db.SaveChangesAsync(ct);
 
         Log.AfiliadoActualizado(logger, afiliado.Id);
-        return afiliado.ARespuesta();
+        return await ConCuposAsync(afiliado, ct);
     }
 
     public async Task DarDeBajaAsync(int id, CancellationToken ct)
@@ -111,7 +122,7 @@ public sealed class AfiliadoService(
         await db.SaveChangesAsync(ct);
 
         Log.AfiliadoReactivado(logger, afiliado.Id);
-        return afiliado.ARespuesta();
+        return await ConCuposAsync(afiliado, ct);
     }
 
     private static void AplicarDatos(Afiliado afiliado, AfiliadoRequest request)
@@ -134,4 +145,10 @@ public sealed class AfiliadoService(
     private async Task<Afiliado> BuscarActivoAsync(int id, CancellationToken ct) =>
         await db.Afiliados.FirstOrDefaultAsync(a => a.Id == id && a.IsActive, ct)
         ?? throw new NegocioException(ErroresNegocio.AfiliadoNoEncontrado);
+
+    private async Task<AfiliadoResponse> ConCuposAsync(Afiliado afiliado, CancellationToken ct)
+    {
+        var resumenes = await cupos.ResumirAsync([afiliado.Id], reloj.AhoraLocal.Year, ct);
+        return afiliado.ARespuesta(resumenes[afiliado.Id]);
+    }
 }

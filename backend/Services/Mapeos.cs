@@ -1,13 +1,15 @@
 using ConsultasPlan.Contracts.Afiliados;
 using ConsultasPlan.Contracts.Catalogos;
 using ConsultasPlan.Contracts.Consultas;
+using ConsultasPlan.Contracts.Cupos;
 using ConsultasPlan.Models;
+using ConsultasPlan.Models.Cupos;
 
 namespace ConsultasPlan.Services;
 
 public static class Mapeos
 {
-    public static AfiliadoResponse ARespuesta(this Afiliado afiliado) =>
+    public static AfiliadoResponse ARespuesta(this Afiliado afiliado, IReadOnlyList<ResumenCupo> cupos) =>
         new(afiliado.Id,
             afiliado.NombreCompleto,
             afiliado.DNI,
@@ -16,7 +18,8 @@ public static class Mapeos
             afiliado.Plan,
             afiliado.Bloqueado,
             afiliado.FechaBloqueo,
-            afiliado.CreatedAt);
+            afiliado.CreatedAt,
+            cupos.Select(ResumenCupoResponse.Desde).ToList());
 
     public static ConsultaResponse ARespuesta(this Consulta consulta, IReadOnlyList<EstadoConsulta> transiciones) =>
         new(consulta.Id,

@@ -15,9 +15,14 @@ public sealed class ConsultaServiceTests : IDisposable
     private readonly BaseDePrueba _base = new();
     private readonly RelojNegocio _reloj = Fechas.RelojNegocio();
 
+    private static readonly CupoConsultasOptions Cupos = new()
+    {
+        Reglas = [new ReglaCupoOptions { Especialidad = "Nutrición", Modalidad = ModalidadConsulta.Presencial, MaximoAnual = 6, MaximoMensual = 1 }]
+    };
 
     private ConsultaService CrearServicio(Data.AppDbContext contexto) =>
         new(contexto,
+            new CupoConsultasService(contexto, Options.Create(Cupos), Fechas.RelojNegocio()),
             _reloj,
             Options.Create(Fechas.Agenda()),
             NullLogger<ConsultaService>.Instance);
@@ -49,6 +54,66 @@ public sealed class ConsultaServiceTests : IDisposable
         creada.Motivo.Should().Be("Control nutricional");
         creada.FechaCreacion.Should().Be(Fechas.AhoraUtc.UtcDateTime);
         creada.TransicionesPermitidas.Should().BeEquivalentTo([EstadoConsulta.Confirmado, EstadoConsulta.Cancelado]);
+    }
+
+    [Fact]
+    public async Task Rechaza_la_septima_consulta_presencial_de_nutricion_del_anio()
+    {
+        var afiliado = _base.AgregarAfiliado("30111223");
+        for (var mes = 1; mes <= Cupos.Reglas[0].MaximoAnual; mes++)
+        {
+            _base.AgregarConsulta(afiliado, _base.Nutricionista, new DateTime(2026, mes, 3, 10, 0, 0));
+        }
+
+        (await CodigoDeErrorAlCrear(afiliado.Id, _base.Nutricionista, new DateTime(2026, 9, 1, 10, 0, 0)))
+            .Should().Be(CodigosError.CupoAnualAgotado);
+    }
+
+    [Fact]
+    public async Task El_cupo_es_por_afiliado_y_no_por_profesional()
+    {
+        var afiliado = _base.AgregarAfiliado("30111224");
+        _base.AgregarConsulta(afiliado, _base.Nutricionista, new DateTime(2026, 7, 2, 10, 0, 0), EstadoConsulta.Pendiente);
+
+        (await CodigoDeErrorAlCrear(afiliado.Id, _base.OtraNutricionista, new DateTime(2026, 7, 20, 10, 0, 0)))
+            .Should().Be(CodigosError.CupoMensualAgotado);
+    }
+
+    [Fact]
+    public async Task Las_consultas_virtuales_de_nutricion_no_tienen_tope()
+    {
+        var afiliado = _base.AgregarAfiliado("30111225");
+        _base.AgregarConsulta(afiliado, _base.Nutricionista, new DateTime(2026, 7, 2, 10, 0, 0), EstadoConsulta.Pendiente);
+
+        var creada = await Crear(afiliado.Id, _base.Nutricionista, new DateTime(2026, 7, 20, 10, 0, 0), ModalidadConsulta.Virtual);
+
+        creada.Modalidad.Should().Be(ModalidadConsulta.Virtual);
+    }
+
+    [Fact]
+    public async Task Las_consultas_de_otras_especialidades_no_tienen_tope()
+    {
+        var afiliado = _base.AgregarAfiliado("30111226");
+        _base.AgregarConsulta(afiliado, _base.Clinico, new DateTime(2026, 7, 2, 10, 0, 0), EstadoConsulta.Pendiente);
+
+        var creada = await Crear(afiliado.Id, _base.Clinico, new DateTime(2026, 7, 20, 10, 0, 0));
+
+        creada.Especialidad.Should().Be("Clínica Médica");
+    }
+
+    [Fact]
+    public async Task Cancelar_una_consulta_libera_el_cupo_del_mes()
+    {
+        var afiliado = _base.AgregarAfiliado("30111227");
+        var reservada = await Crear(afiliado.Id, _base.Nutricionista, new DateTime(2026, 8, 3, 10, 0, 0));
+
+        using (var contexto = _base.CrearContexto())
+        {
+            await CrearServicio(contexto).CambiarEstadoAsync(reservada.Id, EstadoConsulta.Cancelado, CancellationToken.None);
+        }
+
+        var nueva = await Crear(afiliado.Id, _base.Nutricionista, new DateTime(2026, 8, 20, 10, 0, 0));
+        nueva.Estado.Should().Be(EstadoConsulta.Pendiente);
     }
 
     [Fact]

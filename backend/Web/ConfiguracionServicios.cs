@@ -26,6 +26,7 @@ public static class ConfiguracionServicios
             .AgregarOpcionesValidadas<JwtOptions>(configuration, JwtOptions.Seccion)
             .AgregarOpcionesValidadas<CorsOptions>(configuration, CorsOptions.Seccion)
             .AgregarOpcionesValidadas<AgendaOptions>(configuration, AgendaOptions.Seccion)
+            .AgregarOpcionesValidadas<CupoConsultasOptions>(configuration, CupoConsultasOptions.Seccion)
             .AgregarOpcionesValidadas<LimiteLoginOptions>(configuration, LimiteLoginOptions.Seccion)
             .AgregarOpcionesValidadas<LimitesApiOptions>(configuration, LimitesApiOptions.Seccion)
             .AgregarOpcionesValidadas<ProxyOptions>(configuration, ProxyOptions.Seccion)
@@ -47,6 +48,7 @@ public static class ConfiguracionServicios
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IRelojNegocio, RelojNegocio>();
+        services.AddScoped<ICupoConsultasService, CupoConsultasService>();
         services.AddScoped<IConsultaService, ConsultaService>();
         services.AddScoped<IAfiliadoService, AfiliadoService>();
         services.AddScoped<ICatalogoService, CatalogoService>();

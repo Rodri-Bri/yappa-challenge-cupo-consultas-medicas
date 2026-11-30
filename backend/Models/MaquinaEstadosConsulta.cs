@@ -18,4 +18,6 @@ public static class MaquinaEstadosConsulta
 
     public static bool EsTransicionValida(EstadoConsulta origen, EstadoConsulta destino) =>
         Transiciones.TryGetValue(origen, out var destinos) && destinos.Contains(destino);
+
+    public static bool ConsumeCupo(EstadoConsulta estado) => estado != EstadoConsulta.Cancelado;
 }

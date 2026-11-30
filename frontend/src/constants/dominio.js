@@ -26,3 +26,8 @@ export const ACCIONES_POR_ESTADO = Object.freeze({
   [ESTADOS.INASISTENCIA]: { etiqueta: 'Marcar inasistencia', confirmacion: '¿Marcar la consulta como inasistencia?', peligrosa: false },
   [ESTADOS.CANCELADO]: { etiqueta: 'Cancelar consulta', confirmacion: '¿Cancelar la consulta? Esta acción no se puede deshacer.', peligrosa: true }
 })
+
+export const NOMBRES_MESES = Object.freeze([
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
+])

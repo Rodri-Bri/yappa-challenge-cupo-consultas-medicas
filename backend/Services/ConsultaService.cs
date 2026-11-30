@@ -19,6 +19,7 @@ public interface IConsultaService
 
 public sealed class ConsultaService(
     AppDbContext db,
+    ICupoConsultasService cupos,
     IRelojNegocio reloj,
     IOptions<AgendaOptions> agenda,
     ILogger<ConsultaService> logger) : IConsultaService
@@ -59,6 +60,7 @@ public sealed class ConsultaService(
             ?? throw new NegocioException(ErroresNegocio.ProfesionalReferenciadoInexistente);
 
         await ValidarHorarioLibreAsync(afiliado.Id, profesional.Id, fechaHora, ct);
+        await cupos.ValidarDisponibilidadAsync(afiliado.Id, profesional.Especialidad, modalidad, fechaHora, ct);
 
         var consulta = Consulta.Agendar(afiliado.Id, profesional.Id, fechaHora, modalidad,
             TextoNormalizado.ColapsarEspacios(request.Motivo), reloj.AhoraUtc);

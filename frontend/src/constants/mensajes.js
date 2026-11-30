@@ -7,7 +7,7 @@ export const MENSAJES = Object.freeze({
   AFILIADO_GUARDADO: 'Los datos del afiliado se guardaron correctamente.',
   AFILIADO_DADO_DE_BAJA: 'El afiliado fue dado de baja.',
   CONFIRMAR_BAJA_AFILIADO: '¿Dar de baja al afiliado? Su historial de consultas se conserva.',
-  CONFIRMAR_REACTIVACION_AFILIADO: '¿Reactivar al afiliado? Se conserva su historial de consultas.',
+  CONFIRMAR_REACTIVACION_AFILIADO: '¿Reactivar al afiliado? Se conserva su historial de consultas y el cupo utilizado.',
   SIN_CONSULTAS: 'No hay consultas registradas.',
   SIN_AFILIADOS: 'No hay afiliados registrados.'
 })

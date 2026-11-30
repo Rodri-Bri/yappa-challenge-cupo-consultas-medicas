@@ -1,3 +1,5 @@
+using ConsultasPlan.Contracts.Cupos;
+
 namespace ConsultasPlan.Contracts.Afiliados;
 
 public sealed record AfiliadoRequest(string NombreCompleto, string Dni, string Email, string Telefono);
@@ -13,4 +15,5 @@ public sealed record AfiliadoResponse(
     string Plan,
     bool Bloqueado,
     DateTime? FechaBloqueo,
-    DateTime FechaAlta);
+    DateTime FechaAlta,
+    IReadOnlyList<ResumenCupoResponse> CuposDelAnio);

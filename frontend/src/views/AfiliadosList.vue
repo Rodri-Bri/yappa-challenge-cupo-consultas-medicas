@@ -16,6 +16,7 @@
           <th>Email</th>
           <th>Teléfono</th>
           <th>Plan</th>
+          <th>Cupos del año</th>
           <th>Bloqueado</th>
           <th>Acciones</th>
         </tr>
@@ -28,6 +29,7 @@
           <td>{{ a.email }}</td>
           <td>{{ a.telefono }}</td>
           <td>{{ a.plan }}</td>
+          <td><ResumenCupos :cupos="a.cuposDelAnio" /></td>
           <td>
             <span v-if="a.bloqueado" class="si">Sí</span>
             <span v-else class="no">No</span>
@@ -46,6 +48,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import MensajeAlerta from '../components/MensajeAlerta.vue'
+import ResumenCupos from '../components/ResumenCupos.vue'
 import { useEnvio } from '../composables/useEnvio'
 import { MENSAJES } from '../constants/mensajes'
 import { RUTAS } from '../constants/rutas'
